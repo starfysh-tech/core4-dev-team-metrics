@@ -38,8 +38,6 @@ jobs:
     name: lint (non-blocking)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Lint has errors on main today. Remove continue-on-error once they're fixed.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -50,4 +48,10 @@ jobs:
 
       - run: npm ci
 
-      - run: npm run lint
+      # Lint has errors on main today, so this step doesn't fail the job: it
+      # reports a warning instead. Make it a plain `npm run lint` once main is clean.
+      - name: Lint
+        run: |
+          if ! npm run lint; then
+            echo "::warning title=Lint::Lint has errors (already failing on main); non-blocking for now."
+          fi
