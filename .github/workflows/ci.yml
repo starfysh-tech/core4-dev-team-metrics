@@ -1,0 +1,57 @@
+# Pull request checks. No secrets and no deploy (deploys stay in fly-deploy.yml).
+# The repo has no unit tests yet, so the required job installs and builds.
+# Lint already fails on main, so it runs in its own non-blocking job.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # package-lock.json is the lockfile kept up to date; bun.lockb is stale.
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+  lint:
+    name: lint (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Lint has errors on main today, so this step doesn't fail the job: it
+      # reports a warning instead. Make it a plain `npm run lint` once main is clean.
+      - name: Lint
+        run: |
+          if ! npm run lint; then
+            echo "::warning title=Lint::Lint has errors (already failing on main); non-blocking for now."
+          fi
